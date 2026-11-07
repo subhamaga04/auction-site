@@ -29,6 +29,12 @@ CREATE TABLE bids (
   UNIQUE (auction_id, amount)
 );
 
-CREATE INDEX idx_bids_auction_amount ON bids (auction_id, amount DESC);
 CREATE INDEX idx_auctions_ends_at ON auctions (ends_at);
 CREATE INDEX idx_auctions_title ON auctions (title);
+
+ALTER TABLE auctions
+  ADD CONSTRAINT chk_auctions_self_bid CHECK (high_bidder_id IS NULL OR high_bidder_id <> seller_id),
+  ADD CONSTRAINT chk_auctions_price_state CHECK (
+    (high_bidder_id IS NULL AND current_price = start_price) OR
+    (high_bidder_id IS NOT NULL AND current_price >= start_price)
+  );
