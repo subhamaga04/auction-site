@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login / Register - Auction Site</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <div class="card" style="max-width: 420px; margin: 2rem auto;">
+      
+      <!-- Login Section -->
+      <section id="login-section">
+        <h2 style="margin-bottom: 1rem;">Login</h2>
+        <div id="login-error" class="form-error"></div>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-username">Username</label>
+            <input type="text" id="login-username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" required autocomplete="current-password">
+          </div>
+          <button type="submit" style="width: 100%;">Log In</button>
+        </form>
+        <p class="form-toggle">
+          Don't have an account? 
+          <button type="button" class="btn-link" id="show-register-btn">Register here</button>
+        </p>
+      </section>
+
+      <!-- Register Section -->
+      <section id="register-section" class="hidden">
+        <h2 style="margin-bottom: 1rem;">Register</h2>
+        <div id="register-error" class="form-error"></div>
+        <form id="register-form">
+          <div class="form-group">
+            <label for="register-username">Username</label>
+            <input type="text" id="register-username" required autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label for="register-email">Email</label>
+            <input type="email" id="register-email" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="register-password">Password</label>
+            <input type="password" id="register-password" required autocomplete="new-password">
+          </div>
+          <button type="submit" style="width: 100%;">Create Account</button>
+        </form>
+        <p class="form-toggle">
+          Already have an account? 
+          <button type="button" class="btn-link" id="show-login-btn">Log in here</button>
+        </p>
+      </section>
+
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    renderNav();
+
+    if (getUser()) {
+      window.location.href = '/index.html';
+    }
+
+    const loginSection = document.getElementById('login-section');
+    const registerSection = document.getElementById('register-section');
+    const loginError = document.getElementById('login-error');
+    const registerError = document.getElementById('register-error');
+
+    function showError(el, msg) {
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function clearErrors() {
+      loginError.textContent = '';
+      loginError.style.display = 'none';
+      registerError.textContent = '';
+      registerError.style.display = 'none';
+    }
+
+    document.getElementById('show-register-btn').addEventListener('click', () => {
+      clearErrors();
+      loginSection.classList.add('hidden');
+      registerSection.classList.remove('hidden');
+    });
+
+    document.getElementById('show-login-btn').addEventListener('click', () => {
+      clearErrors();
+      registerSection.classList.add('hidden');
+      loginSection.classList.remove('hidden');
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+
+      const username = document.getElementById('login-username').value;
+      const password = document.getElementById('login-password').value;
+
+      const res = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: { username, password }
+      });
+
+      if (res.status === 200 && res.data && res.data.token && res.data.user) {
+        setSession(res.data.token, res.data.user);
+        window.location.href = '/index.html';
+      } else {
+        const errorMsg = (res.data && res.data.error) || 'Login failed. Please try again.';
+        showError(loginError, errorMsg);
+      }
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+
+      const username = document.getElementById('register-username').value;
+      const email = document.getElementById('register-email').value;
+      const password = document.getElementById('register-password').value;
+
+      const regRes = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        body: { username, email, password }
+      });
+
+      if (regRes.status === 201) {
+        const loginRes = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: { username, password }
+        });
+
+        if (loginRes.status === 200 && loginRes.data && loginRes.data.token && loginRes.data.user) {
+          setSession(loginRes.data.token, loginRes.data.user);
+          window.location.href = '/index.html';
+        } else {
+          loginSection.classList.remove('hidden');
+          registerSection.classList.add('hidden');
+          const loginErrorMsg = (loginRes.data && loginRes.data.error) || 'Registered successfully. Please log in.';
+          showError(loginError, loginErrorMsg);
+        }
+      } else {
+        const regErrorMsg = (regRes.data && regRes.data.error) || 'Registration failed. Please try again.';
+        showError(registerError, regErrorMsg);
+      }
+    });
+  </script>
+</body>
+</html>

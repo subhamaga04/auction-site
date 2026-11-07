@@ -1,0 +1,263 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: #222;
+  background-color: #f7f9fa;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+}
+
+#nav {
+  background: #ffffff;
+  border-bottom: 1px solid #e1e4e8;
+  width: 100%;
+}
+
+.nav-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.nav-links,
+.nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.nav-inner a {
+  color: #0366d6;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav-inner a:hover {
+  text-decoration: underline;
+}
+
+.nav-user {
+  font-weight: 600;
+  color: #333;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid #e1e4e8;
+  border-radius: 6px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="datetime-local"],
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 1rem;
+  background: #fff;
+  font-family: inherit;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: #0366d6;
+}
+
+button {
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid #0366d6;
+  background-color: #0366d6;
+  color: #fff;
+  font-family: inherit;
+}
+
+button:hover {
+  background-color: #0255b3;
+}
+
+button:disabled {
+  background-color: #9bbbe0;
+  border-color: #9bbbe0;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: #f6f8fa;
+  color: #24292e;
+  border: 1px solid #d1d5da;
+}
+
+.btn-secondary:hover {
+  background-color: #e1e4e8;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: #0366d6;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  color: #0255b3;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.badge-open {
+  background-color: #e6ffed;
+  color: #22863a;
+  border: 1px solid #34d058;
+}
+
+.badge-closed {
+  background-color: #ffeef0;
+  color: #cb2431;
+  border: 1px solid #d73a49;
+}
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e1e4e8;
+  border-radius: 6px;
+  margin-top: 1rem;
+  background: #fff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th, td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e1e4e8;
+  white-space: nowrap;
+}
+
+th {
+  background-color: #f6f8fa;
+  font-weight: 600;
+  color: #444;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+.loading-state {
+  padding: 2rem;
+  text-align: center;
+  color: #586069;
+  font-style: italic;
+}
+
+.error-state {
+  padding: 1rem;
+  border-radius: 6px;
+  background-color: #ffeef0;
+  border: 1px solid #f85149;
+  color: #86181d;
+  margin: 1rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.empty-state {
+  padding: 2.5rem;
+  text-align: center;
+  color: #6a737d;
+  background: #ffffff;
+  border: 1px dashed #d1d5da;
+  border-radius: 6px;
+  margin: 1rem 0;
+}
+
+.form-error {
+  color: #cb2431;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  display: none;
+}
+
+.form-toggle {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .nav-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav-links,
+  .nav-auth {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .card {
+    padding: 0.75rem;
+  }
+}

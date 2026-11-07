@@ -10,8 +10,10 @@ router.get('/:id/bids', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid auction id' });
     }
     const result = await pool.query(
-      `SELECT id, auction_id, bidder_id, amount, placed_at
-       FROM bids WHERE auction_id = $1 ORDER BY amount DESC`,
+      `SELECT b.id, b.auction_id, b.bidder_id, u.username AS bidder_username,
+       b.amount, b.placed_at
+       FROM bids b JOIN users u ON u.id = b.bidder_id
+       WHERE b.auction_id = $1 ORDER BY b.amount DESC`,
       [req.params.id]
     );
     return res.status(200).json(result.rows);
@@ -69,7 +71,7 @@ router.post('/:id/bids', requireAuth, async (req, res, next) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'You are already the highest bidder' });
     }
-    
+
     if (Number(raw) < Number(min_bid)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
