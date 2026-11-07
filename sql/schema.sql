@@ -30,7 +30,6 @@ CREATE TABLE bids (
 );
 
 CREATE INDEX idx_auctions_ends_at ON auctions (ends_at);
-CREATE INDEX idx_auctions_title ON auctions (title);
 
 ALTER TABLE auctions
   ADD CONSTRAINT chk_auctions_self_bid CHECK (high_bidder_id IS NULL OR high_bidder_id <> seller_id),
@@ -38,3 +37,7 @@ ALTER TABLE auctions
     (high_bidder_id IS NULL AND current_price = start_price) OR
     (high_bidder_id IS NOT NULL AND current_price >= start_price)
   );
+
+CREATE INDEX idx_auctions_created ON auctions (created_at DESC, id DESC);
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_auctions_title_trgm ON auctions USING gin (title gin_trgm_ops);
