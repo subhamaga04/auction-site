@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auction Detail - Auction Site</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <div id="page-loading" class="loading-state">Loading auction details...</div>
+
+    <div id="page-error" class="error-state hidden">
+      <span id="page-error-message"></span>
+      <button type="button" id="retry-btn" class="btn-secondary hidden">Retry</button>
+    </div>
+
+    <div id="auction-content" class="hidden">
+      <div id="poll-warning" style="display: none; background-color: #fffbdd; color: #735c0f; padding: 0.5rem 0.75rem; border: 1px solid #d9d0a5; border-radius: 4px; margin-bottom: 1rem; font-size: 0.85rem;">
+        Connection problem, retrying...
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.75rem;">
+          <h1 id="auction-title" style="font-size: 1.5rem; word-break: break-word;"></h1>
+          <span id="auction-badge" class="badge"></span>
+        </div>
+
+        <p id="auction-desc" style="color: #444; margin-bottom: 1rem; white-space: pre-wrap; word-break: break-word;"></p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; font-size: 0.95rem;">
+          <div><strong>Seller:</strong> <span id="auction-seller"></span></div>
+          <div><strong>Current Price:</strong> <span id="auction-price" style="font-weight: 600;"></span></div>
+          <div><strong>High Bidder:</strong> <span id="auction-high-bidder"></span></div>
+          <div><strong>Time Remaining:</strong> <span id="auction-countdown"></span></div>
+        </div>
+
+        <div id="closed-banner" class="hidden" style="padding: 0.75rem 1rem; background-color: #f6f8fa; border: 1px solid #d1d5da; border-radius: 4px; margin-top: 0.5rem;">
+          <strong style="display: block; margin-bottom: 0.25rem;">Auction ended</strong>
+          <span id="closed-outcome"></span>
+        </div>
+      </div>
+
+      <div class="card" id="bidding-card">
+        <h2 style="font-size: 1.25rem; margin-bottom: 0.75rem;">Place a Bid</h2>
+
+        <div id="bid-message" style="color: #586069; font-size: 0.95rem;"></div>
+
+        <form id="bid-form" class="hidden" style="margin-top: 0.5rem;">
+          <div id="min-bid-display" style="font-weight: 600; margin-bottom: 0.5rem; color: #0366d6;"></div>
+          
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="bid-amount-input">Your Bid Amount</label>
+            <input type="text" id="bid-amount-input" placeholder="e.g. 150.00" autocomplete="off" required>
+          </div>
+
+          <div id="bid-feedback" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <button type="submit" id="bid-submit-btn">Place Bid</button>
+            <span id="bid-form-error" class="form-error" style="margin-bottom: 0;"></span>
+            <span id="bid-form-success" style="display: none; color: #22863a; font-size: 0.9rem; font-weight: 500;">Bid placed successfully!</span>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size: 1.25rem; margin-bottom: 0.75rem;">Bid History</h2>
+        <div id="bids-empty" class="empty-state hidden">No bids yet</div>
+        <div id="bids-table-wrap" class="table-container hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Bidder</th>
+                <th>Amount</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="bids-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    renderNav();
+
+    const queryParams = new URLSearchParams(window.location.search);
+    const auctionId = queryParams.get('id');
+
+    const pageLoadingEl = document.getElementById('page-loading');
+    const pageErrorEl = document.getElementById('page-error');
+    const pageErrorMessageEl = document.getElementById('page-error-message');
+    const retryBtn = document.getElementById('retry-btn');
+    const auctionContentEl = document.getElementById('auction-content');
+    const pollWarningEl = document.getElementById('poll-warning');
+
+    const titleEl = document.getElementById('auction-title');
+    const badgeEl = document.getElementById('auction-badge');
+    const descEl = document.getElementById('auction-desc');
+    const sellerEl = document.getElementById('auction-seller');
+    const priceEl = document.getElementById('auction-price');
+    const highBidderEl = document.getElementById('auction-high-bidder');
+    const countdownEl = document.getElementById('auction-countdown');
+    const closedBannerEl = document.getElementById('closed-banner');
+    const closedOutcomeEl = document.getElementById('closed-outcome');
+
+    const biddingCardEl = document.getElementById('bidding-card');
+    const bidMessageEl = document.getElementById('bid-message');
+    const bidFormEl = document.getElementById('bid-form');
+    const minBidDisplayEl = document.getElementById('min-bid-display');
+    const bidAmountInput = document.getElementById('bid-amount-input');
+    const bidSubmitBtn = document.getElementById('bid-submit-btn');
+    const bidFormErrorEl = document.getElementById('bid-form-error');
+    const bidFormSuccessEl = document.getElementById('bid-form-success');
+
+    const bidsEmptyEl = document.getElementById('bids-empty');
+    const bidsTableWrapEl = document.getElementById('bids-table-wrap');
+    const bidsTbodyEl = document.getElementById('bids-tbody');
+
+    let currentAuction = null;
+    let currentBids = [];
+    let serverOffsetMs = 0;
+    let countdownInterval = null;
+    let pollInterval = null;
+    let hasLoadedClosedOnce = false;
+
+    function showPageError(message, allowRetry = true) {
+      pageLoadingEl.classList.add('hidden');
+      auctionContentEl.classList.add('hidden');
+      pageErrorMessageEl.textContent = message;
+      if (allowRetry) {
+        retryBtn.classList.remove('hidden');
+      } else {
+        retryBtn.classList.add('hidden');
+      }
+      pageErrorEl.classList.remove('hidden');
+    }
+
+    function calculateMinBid(auction) {
+      if (!auction.high_bidder_id) {
+        return fmtMoney(auction.start_price);
+      }
+      const raw = String(auction.current_price);
+      const parts = raw.split('.');
+      const dollars = parseInt(parts[0], 10) || 0;
+      const cents = parts[1] ? parseInt(parts[1].padEnd(2, '0').slice(0, 2), 10) : 0;
+      const totalCents = dollars * 100 + cents + 100;
+      const minDollarStr = (totalCents / 100).toFixed(2);
+      return fmtMoney(minDollarStr);
+    }
+
+    function renderAuctionDetails(auction) {
+      titleEl.textContent = auction.title;
+      descEl.textContent = auction.description && auction.description.trim().length > 0 ? auction.description : 'No description';
+      sellerEl.textContent = auction.seller_username || 'Unknown';
+      priceEl.textContent = fmtMoney(auction.current_price);
+      highBidderEl.textContent = auction.high_bidder_username || 'No bids yet';
+
+      if (auction.is_open) {
+        badgeEl.className = 'badge badge-open';
+        badgeEl.textContent = 'Open';
+        closedBannerEl.classList.add('hidden');
+      } else {
+        badgeEl.className = 'badge badge-closed';
+        badgeEl.textContent = 'Closed';
+        closedBannerEl.classList.remove('hidden');
+        if (auction.high_bidder_username) {
+          closedOutcomeEl.textContent = `Won by ${auction.high_bidder_username} for ${fmtMoney(auction.current_price)}`;
+        } else {
+          closedOutcomeEl.textContent = 'Closed with no bids';
+        }
+      }
+    }
+
+    function renderBiddingSection(auction) {
+      const user = getUser();
+
+      while (bidMessageEl.firstChild) {
+        bidMessageEl.removeChild(bidMessageEl.firstChild);
+      }
+
+      if (!auction.is_open) {
+        bidFormEl.classList.add('hidden');
+        biddingCardEl.classList.add('hidden');
+        return;
+      }
+
+      biddingCardEl.classList.remove('hidden');
+
+      if (!user) {
+        bidFormEl.classList.add('hidden');
+        const loginLink = document.createElement('a');
+        loginLink.href = '/login.html';
+        loginLink.textContent = 'Log in to place a bid';
+        bidMessageEl.appendChild(loginLink);
+        return;
+      }
+
+      if (user.id === auction.seller_id) {
+        bidFormEl.classList.add('hidden');
+        bidMessageEl.textContent = 'You cannot bid on your own auction';
+        return;
+      }
+
+      if (auction.high_bidder_id && user.id === auction.high_bidder_id) {
+        bidFormEl.classList.add('hidden');
+        bidMessageEl.textContent = 'You are the highest bidder';
+        return;
+      }
+
+      bidMessageEl.textContent = '';
+      minBidDisplayEl.textContent = `Minimum bid: ${calculateMinBid(auction)}`;
+      bidFormEl.classList.remove('hidden');
+    }
+
+    function renderBidsTable(bids) {
+      while (bidsTbodyEl.firstChild) {
+        bidsTbodyEl.removeChild(bidsTbodyEl.firstChild);
+      }
+
+      if (!bids || bids.length === 0) {
+        bidsTableWrapEl.classList.add('hidden');
+        bidsEmptyEl.classList.remove('hidden');
+        return;
+      }
+
+      bidsEmptyEl.classList.add('hidden');
+
+      bids.forEach((bid) => {
+        const tr = document.createElement('tr');
+
+        const tdUser = document.createElement('td');
+        tdUser.textContent = bid.bidder_username || 'Unknown';
+        tr.appendChild(tdUser);
+
+        const tdAmount = document.createElement('td');
+        tdAmount.textContent = fmtMoney(bid.amount);
+        tr.appendChild(tdAmount);
+
+        const tdTime = document.createElement('td');
+        tdTime.textContent = fmtDate(bid.placed_at);
+        tr.appendChild(tdTime);
+
+        bidsTbodyEl.appendChild(tr);
+      });
+
+      bidsTableWrapEl.classList.remove('hidden');
+    }
+
+    function updateCountdown() {
+      if (!currentAuction) return;
+
+      const remainingText = timeLeft(currentAuction.ends_at, serverOffsetMs);
+      countdownEl.textContent = remainingText;
+
+      if (remainingText === 'Closed') {
+        if (currentAuction.is_open && !hasLoadedClosedOnce) {
+          hasLoadedClosedOnce = true;
+          stopPolling();
+          loadData(true);
+        }
+      }
+    }
+
+    function startCountdown() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      updateCountdown();
+      countdownInterval = setInterval(updateCountdown, 1000);
+    }
+
+    function startPolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(async () => {
+        if (!currentAuction || !currentAuction.is_open) {
+          stopPolling();
+          return;
+        }
+
+        const [auctionRes, bidsRes] = await Promise.all([
+          apiFetch(`/api/auctions/${auctionId}`),
+          apiFetch(`/api/auctions/${auctionId}/bids`)
+        ]);
+
+        if (auctionRes.status === 200 && bidsRes.status === 200 && auctionRes.data) {
+          pollWarningEl.style.display = 'none';
+          currentAuction = auctionRes.data;
+          currentBids = bidsRes.data || [];
+
+          if (currentAuction.server_time) {
+            serverOffsetMs = Date.parse(currentAuction.server_time) - Date.now();
+          }
+
+          renderAuctionDetails(currentAuction);
+          renderBiddingSection(currentAuction);
+          renderBidsTable(currentBids);
+          updateCountdown();
+
+          if (!currentAuction.is_open) {
+            stopPolling();
+          }
+        } else {
+          pollWarningEl.style.display = 'block';
+        }
+      }, 5000);
+    }
+
+    function stopPolling() {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+        pollInterval = null;
+      }
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) {
+        pageLoadingEl.classList.remove('hidden');
+        pageErrorEl.classList.add('hidden');
+        auctionContentEl.classList.add('hidden');
+      }
+
+      const [auctionRes, bidsRes] = await Promise.all([
+        apiFetch(`/api/auctions/${auctionId}`),
+        apiFetch(`/api/auctions/${auctionId}/bids`)
+      ]);
+
+      if (silent && (auctionRes.status !== 200 || bidsRes.status !== 200)) {
+        pollWarningEl.style.display = 'block';
+        return;
+      }
+
+      if (auctionRes.status === 404) {
+        showPageError('Auction not found', false);
+        return;
+      }
+
+      if (auctionRes.status !== 200 || !auctionRes.data || bidsRes.status !== 200) {
+        const errorMsg = (auctionRes.data && auctionRes.data.error) || (bidsRes.data && bidsRes.data.error) || 'Failed to load auction';
+        showPageError(errorMsg, true);
+        return;
+      }
+
+      currentAuction = auctionRes.data;
+      currentBids = bidsRes.data || [];
+
+      if (currentAuction.server_time) {
+        serverOffsetMs = Date.parse(currentAuction.server_time) - Date.now();
+      }
+
+      pageLoadingEl.classList.add('hidden');
+      pageErrorEl.classList.add('hidden');
+      auctionContentEl.classList.remove('hidden');
+      pollWarningEl.style.display = 'none';
+
+      renderAuctionDetails(currentAuction);
+      renderBiddingSection(currentAuction);
+      renderBidsTable(currentBids);
+      startCountdown();
+
+      if (currentAuction.is_open) {
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    }
+
+    retryBtn.addEventListener('click', () => {
+      loadData(false);
+    });
+
+    bidFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      bidFormErrorEl.style.display = 'none';
+      bidFormErrorEl.textContent = '';
+      bidFormSuccessEl.style.display = 'none';
+
+      const typedAmount = bidAmountInput.value.trim();
+
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(typedAmount) || Number(typedAmount) <= 0) {
+        bidFormErrorEl.textContent = 'Invalid amount. Enter a positive number with up to 2 decimal places.';
+        bidFormErrorEl.style.display = 'inline';
+        return;
+      }
+
+      bidSubmitBtn.disabled = true;
+
+      const res = await apiFetch(`/api/auctions/${auctionId}/bids`, {
+        method: 'POST',
+        body: { amount: typedAmount }
+      });
+
+      bidSubmitBtn.disabled = false;
+
+      if (res.status === 201) {
+        bidAmountInput.value = '';
+        bidFormSuccessEl.style.display = 'inline';
+        setTimeout(() => {
+          bidFormSuccessEl.style.display = 'none';
+        }, 4000);
+        await loadData(true);
+      } else if (res.status === 401) {
+        clearSession();
+        window.location.href = '/login.html';
+      } else {
+        const errorMsg = (res.data && res.data.error) || 'Failed to place bid.';
+        bidFormErrorEl.textContent = errorMsg;
+        bidFormErrorEl.style.display = 'inline';
+        await loadData(true);
+      }
+    });
+
+    if (!auctionId || !/^\d+$/.test(auctionId)) {
+      showPageError('Invalid auction id', false);
+    } else {
+      loadData(false);
+    }
+  </script>
+</body>
+</html>
