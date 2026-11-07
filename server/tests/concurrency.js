@@ -108,6 +108,8 @@ async function runTest1(iteration, users) {
   const checkA = Math.abs(currentPrice - expectedPrice) < 0.001;
   report(`Test 1 [Run ${iteration}] (a) auctions.current_price (${currentPrice}) equals max 201 bid (${expectedPrice})`, checkA);
 
+
+
   // Check (b): bids for that auction ordered by id have strictly increasing amounts
   let checkB = true;
   for (let i = 1; i < dbBidAmounts.length; i++) {
@@ -117,6 +119,18 @@ async function runTest1(iteration, users) {
     }
   }
   report(`Test 1 [Run ${iteration}] (b) bids ordered by id are strictly increasing in amount`, checkB);
+
+    let checkIncrement = dbBidAmounts.length === 0 || dbBidAmounts[0] >= parseFloat(auctionRow.start_price);
+  for (let i = 1; i < dbBidAmounts.length; i++) {
+    if (dbBidAmounts[i] < dbBidAmounts[i - 1] + 1 - 0.001) {
+      checkIncrement = false;
+      break;
+    }
+  }
+  report(`Test 1 [Run ${iteration}] (b2) each subsequent bid increases by at least 1.00`, checkIncrement);
+
+  const checkCount = successfulResponses.length === dbBids.length;
+  report(`Test 1 [Run ${iteration}] (f) 201 count (${successfulResponses.length}) equals DB bid count (${dbBids.length})`, checkCount);
 
   // Check (c): no duplicate amounts
   const uniqueAmounts = new Set(dbBidAmounts);
@@ -206,6 +220,29 @@ async function runTest3(users) {
   report('Test 3: seller bidding on own auction returns 403', bidRes.status === 403);
 }
 
+async function runTestDuplicateAmount(users) {
+  const seller = users[0];
+  const bidders = users.slice(1, 6); // 5 concurrent bidders, identical amount
+  const endsAt = new Date(Date.now() + 3600000).toISOString();
+  const auction = await (await fetch(`${BASE}/api/auctions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${seller.token}` },
+    body: JSON.stringify({ title: 'Tie Bid Test', description: 'Tie', start_price: 100, ends_at: endsAt })
+  })).json();
+
+  const results = await Promise.all(bidders.map(b =>
+    fetch(`${BASE}/api/auctions/${auction.id}/bids`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${b.token}` },
+      body: JSON.stringify({ amount: 100 })
+    }).then(r => r.status)
+  ));
+
+  const count201 = results.filter(s => s === 201).length;
+  const count409 = results.filter(s => s === 409).length;
+  report('Test 4: identical concurrent bids allow exactly 1 winner (201) and 4 conflicts (409)', count201 === 1 && count409 === 4);
+}
+
 async function run() {
   try {
     console.log('Logging in 20 users...');
@@ -225,6 +262,10 @@ async function run() {
 
     console.log('\n--- Running Test 3 ---');
     await runTest3(users);
+
+    
+    console.log('\n--- Running Test 4 ---');
+    await runTestDuplicateAmount(users);
 
     console.log('\n========================================');
     console.log(`SUMMARY: ${passCount} PASSED, ${failCount} FAILED`);
