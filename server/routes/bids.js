@@ -52,17 +52,24 @@ router.post('/:id/bids', requireAuth, async (req, res, next) => {
     // 2. Read fresh state AFTER the lock, using the real clock (not now()).
     const state = await client.query(
       `SELECT ends_at <= clock_timestamp() AS is_closed,
+              high_bidder_id,
               CASE WHEN high_bidder_id IS NULL THEN start_price
                    ELSE current_price + 1 END AS min_bid
        FROM auctions WHERE id = $1`,
       [auctionId]
     );
-    const { is_closed, min_bid } = state.rows[0];
+    const { is_closed, high_bidder_id, min_bid } = state.rows[0];
 
     if (is_closed) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Auction is already closed' });
     }
+
+    if (high_bidder_id === req.user.id) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'You are already the highest bidder' });
+    }
+    
     if (Number(raw) < Number(min_bid)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
