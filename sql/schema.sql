@@ -1,0 +1,34 @@
+CREATE TABLE users (
+  id            SERIAL PRIMARY KEY,
+  username      VARCHAR(50)  NOT NULL UNIQUE,
+  email         VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT         NOT NULL,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE auctions (
+  id             SERIAL PRIMARY KEY,
+  seller_id      INT          NOT NULL REFERENCES users(id),
+  title          VARCHAR(200) NOT NULL,
+  description    TEXT,
+  start_price    NUMERIC(12,2) NOT NULL CHECK (start_price > 0),
+  current_price  NUMERIC(12,2) NOT NULL,
+  high_bidder_id INT REFERENCES users(id),
+  created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  ends_at        TIMESTAMPTZ  NOT NULL,
+  CHECK (ends_at > created_at),
+  CHECK (current_price >= start_price)
+);
+
+CREATE TABLE bids (
+  id         SERIAL PRIMARY KEY,
+  auction_id INT          NOT NULL REFERENCES auctions(id),
+  bidder_id  INT          NOT NULL REFERENCES users(id),
+  amount     NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+  placed_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  UNIQUE (auction_id, amount)
+);
+
+CREATE INDEX idx_bids_auction_amount ON bids (auction_id, amount DESC);
+CREATE INDEX idx_auctions_ends_at ON auctions (ends_at);
+CREATE INDEX idx_auctions_title ON auctions (title);
