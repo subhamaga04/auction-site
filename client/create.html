@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Auction - Auction Site</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <div class="card" style="max-width: 600px; margin: 2rem auto;">
+      <h2 style="margin-bottom: 1.25rem;">Create New Auction</h2>
+      
+      <div id="create-error" class="form-error"></div>
+
+      <form id="create-form">
+        <div class="form-group">
+          <label for="title">Title</label>
+          <input type="text" id="title" maxlength="200" required>
+        </div>
+
+        <div class="form-group">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" rows="4"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="start-price">Start Price</label>
+          <input type="text" id="start-price" pattern="^\d{1,10}(\.\d{1,2})?$" placeholder="e.g. 100 or 100.50" required>
+        </div>
+
+        <div class="form-group">
+          <label for="ends-at">Closing Time</label>
+          <input type="datetime-local" id="ends-at" required>
+        </div>
+
+        <button type="submit" id="submit-btn" style="width: 100%; margin-top: 0.5rem;">Create Auction</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!getUser()) {
+      window.location.href = '/login.html';
+    }
+
+    renderNav();
+
+    const createForm = document.getElementById('create-form');
+    const titleInput = document.getElementById('title');
+    const descriptionInput = document.getElementById('description');
+    const startPriceInput = document.getElementById('start-price');
+    const endsAtInput = document.getElementById('ends-at');
+    const submitBtn = document.getElementById('submit-btn');
+    const errorEl = document.getElementById('create-error');
+
+    function initMinDateTime() {
+      const minDate = new Date(Date.now() + 5 * 60 * 1000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const year = minDate.getFullYear();
+      const month = pad(minDate.getMonth() + 1);
+      const day = pad(minDate.getDate());
+      const hours = pad(minDate.getHours());
+      const minutes = pad(minDate.getMinutes());
+      endsAtInput.min = `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    initMinDateTime();
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = 'block';
+    }
+
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+
+      const title = titleInput.value.trim();
+      const description = descriptionInput.value;
+      const startPrice = startPriceInput.value.trim();
+      const endsAtRaw = endsAtInput.value;
+
+      const endsAtDate = new Date(endsAtRaw);
+      if (isNaN(endsAtDate.getTime())) {
+        showError('Please select a valid closing time.');
+        return;
+      }
+
+      const endsAtIso = endsAtDate.toISOString();
+
+      submitBtn.disabled = true;
+
+      const res = await apiFetch('/api/auctions', {
+        method: 'POST',
+        body: {
+          title,
+          description: description !== '' ? description : undefined,
+          start_price: startPrice,
+          ends_at: endsAtIso
+        }
+      });
+
+      if (res.status === 201 && res.data && res.data.id) {
+        window.location.href = `/auction.html?id=${encodeURIComponent(res.data.id)}`;
+      } else if (res.status === 401) {
+        clearSession();
+        window.location.href = '/login.html';
+      } else {
+        submitBtn.disabled = false;
+        const errorMsg = (res.data && res.data.error) || 'Failed to create auction. Please check your inputs.';
+        showError(errorMsg);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auctions</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav id="nav"></nav>
+
+  <main class="container">
+    <form id="search-form" style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+      <input type="text" id="search-input" placeholder="Search auctions by title..." style="flex: 1;">
+      <button type="submit">Search</button>
+    </form>
+
+    <div id="loading" class="loading-state hidden">Loading auctions...</div>
+
+    <div id="error" class="error-state hidden">
+      <span id="error-message"></span>
+      <button type="button" id="retry-btn" class="btn-secondary">Retry</button>
+    </div>
+
+    <div id="empty" class="empty-state hidden">
+      <p id="empty-message">No auctions found.</p>
+      <button type="button" id="clear-search-btn" class="btn-secondary hidden" style="margin-top: 0.75rem;">Clear search</button>
+    </div>
+
+    <div id="auction-list"></div>
+
+    <div id="pagination" class="hidden" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <button type="button" id="prev-btn" class="btn-secondary">Previous</button>
+      <span id="pagination-info" style="font-weight: 500; color: #586069;"></span>
+      <button type="button" id="next-btn" class="btn-secondary">Next</button>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    renderNav();
+
+    const PAGE_SIZE = 20;
+    const searchForm = document.getElementById('search-form');
+    const searchInput = document.getElementById('search-input');
+    const loadingEl = document.getElementById('loading');
+    const errorEl = document.getElementById('error');
+    const errorMessageEl = document.getElementById('error-message');
+    const retryBtn = document.getElementById('retry-btn');
+    const emptyEl = document.getElementById('empty');
+    const emptyMessageEl = document.getElementById('empty-message');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const auctionListEl = document.getElementById('auction-list');
+    const paginationEl = document.getElementById('pagination');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const paginationInfoEl = document.getElementById('pagination-info');
+
+    let currentQ = '';
+    let currentPage = 1;
+    let currentTotal = 0;
+
+    function parseQueryParams() {
+      const sp = new URLSearchParams(window.location.search);
+      const q = sp.get('q') || '';
+      const rawPage = parseInt(sp.get('page'), 10);
+      const page = !isNaN(rawPage) && rawPage >= 1 ? rawPage : 1;
+      return { q, page };
+    }
+
+    function setQueryParams(q, page) {
+      const sp = new URLSearchParams();
+      if (q) sp.set('q', q);
+      sp.set('page', String(page));
+      const newUrl = `${window.location.pathname}?${sp.toString()}`;
+      window.history.pushState({}, '', newUrl);
+    }
+
+    function clearList() {
+      while (auctionListEl.firstChild) {
+        auctionListEl.removeChild(auctionListEl.firstChild);
+      }
+    }
+
+    function showLoading() {
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+      emptyEl.classList.add('hidden');
+      paginationEl.classList.add('hidden');
+      clearList();
+    }
+
+    function showError(message) {
+      loadingEl.classList.add('hidden');
+      emptyEl.classList.add('hidden');
+      paginationEl.classList.add('hidden');
+      clearList();
+      errorMessageEl.textContent = message;
+      errorEl.classList.remove('hidden');
+    }
+
+    function renderCards(items) {
+      clearList();
+      items.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.style.display = 'flex';
+        header.style.justifyContent = 'space-between';
+        header.style.alignItems = 'flex-start';
+        header.style.gap = '1rem';
+        header.style.marginBottom = '0.5rem';
+
+        const titleLink = document.createElement('a');
+        titleLink.href = `/auction.html?id=${encodeURIComponent(item.id)}`;
+        titleLink.textContent = item.title;
+        titleLink.style.fontSize = '1.1rem';
+        titleLink.style.fontWeight = '600';
+        header.appendChild(titleLink);
+
+        const badge = document.createElement('span');
+        badge.className = `badge ${item.is_open ? 'badge-open' : 'badge-closed'}`;
+        badge.textContent = item.is_open ? 'Open' : 'Closed';
+        header.appendChild(badge);
+
+        card.appendChild(header);
+
+        const details = document.createElement('div');
+        details.style.display = 'flex';
+        details.style.justifyContent = 'space-between';
+        details.style.color = '#586069';
+        details.style.fontSize = '0.95rem';
+        details.style.flexWrap = 'wrap';
+        details.style.gap = '0.5rem';
+
+        const priceSpan = document.createElement('span');
+        priceSpan.textContent = 'Current Price: ';
+        const priceStrong = document.createElement('strong');
+        priceStrong.style.color = '#222';
+        priceStrong.textContent = fmtMoney(item.current_price);
+        priceSpan.appendChild(priceStrong);
+        details.appendChild(priceSpan);
+
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = item.is_open ? `Time left: ${timeLeft(item.ends_at)}` : 'Ended';
+        details.appendChild(timeSpan);
+
+        card.appendChild(details);
+        auctionListEl.appendChild(card);
+      });
+    }
+
+    function renderPagination(total, page, limit) {
+      currentTotal = total;
+      currentPage = page;
+
+      if (total === 0) {
+        paginationEl.classList.add('hidden');
+        return;
+      }
+
+      paginationEl.classList.remove('hidden');
+
+      const start = (page - 1) * limit + 1;
+      const end = Math.min(page * limit, total);
+      paginationInfoEl.textContent = `Showing ${start}-${end} of ${total}`;
+
+      prevBtn.disabled = page <= 1;
+      nextBtn.disabled = page * limit >= total;
+    }
+
+    async function loadAuctions() {
+      const { q, page } = parseQueryParams();
+      currentQ = q;
+      currentPage = page;
+      searchInput.value = q;
+
+      showLoading();
+
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        limit: String(PAGE_SIZE)
+      });
+      if (currentQ) {
+        params.set('q', currentQ);
+      }
+
+      const res = await apiFetch(`/api/auctions?${params.toString()}`);
+
+      if (res.status !== 200 || !res.data) {
+        const errorMsg = (res.data && res.data.error) || 'Failed to load auctions';
+        showError(errorMsg);
+        return;
+      }
+
+      loadingEl.classList.add('hidden');
+      errorEl.classList.add('hidden');
+
+      const { items = [], total = 0 } = res.data;
+
+      if (items.length === 0) {
+        clearList();
+        paginationEl.classList.add('hidden');
+        emptyMessageEl.textContent = 'No auctions found.';
+        if (currentQ) {
+          clearSearchBtn.classList.remove('hidden');
+        } else {
+          clearSearchBtn.classList.add('hidden');
+        }
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      renderCards(items);
+      renderPagination(total, currentPage, PAGE_SIZE);
+    }
+
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const query = searchInput.value.trim();
+      setQueryParams(query, 1);
+      loadAuctions();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      setQueryParams('', 1);
+      loadAuctions();
+    });
+
+    retryBtn.addEventListener('click', () => {
+      loadAuctions();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      if (currentPage > 1) {
+        setQueryParams(currentQ, currentPage - 1);
+        loadAuctions();
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (currentPage * PAGE_SIZE < currentTotal) {
+        setQueryParams(currentQ, currentPage + 1);
+        loadAuctions();
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      loadAuctions();
+    });
+
+    loadAuctions();
+  </script>
+</body>
+</html>
