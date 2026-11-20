@@ -369,17 +369,3 @@ Implemented with standard HTML5, CSS3, and JavaScript adhering to strict securit
 - **Adaptive Polling**: Detail pages automatically poll the server every 5 seconds while an auction is open, and cease polling immediately once the auction closes.
 
 ---
-
-## 10. Viva Defense Cheatsheet & Technical Q&A
-
-### Q1: Why not use Optimistic Concurrency Control (OCC) with a version column?
-> **Answer**: Under high bidding contention (e.g. 19 simultaneous bids on a hot item), OCC causes massive retry loops and high transaction abortion rates. Pessimistic locking (`FOR UPDATE`) cleanly serializes the requests in PostgreSQL's lock queue, ensuring that each bidder is evaluated against the latest confirmed state with zero retry storm.
-
-### Q2: Why use `pg` Pool with raw SQL instead of Prisma or TypeORM?
-> **Answer**: ORMs often obscure generated SQL, introduce transaction overhead, and make row-level locking (`FOR UPDATE`) or trigram GIN indexes (`pg_trgm`) brittle and non-portable. Raw parameterized SQL ensures $O(1)$ control over locks, execution plans, and memory consumption.
-
-### Q3: Why is `bids` designed as an append-only table?
-> **Answer**: Financial integrity and dispute resolution require an immutable audit trail. By enforcing `UNIQUE(auction_id, amount)` and never issuing `UPDATE` or `DELETE`, every historical bid is provable and auditable.
-
-### Q4: How is search fast over 5,000+ items?
-> **Answer**: Standard `LIKE '%query%'` causes sequential table scans ($O(N)$). We created a Generalized Index (`GIN`) using the `pg_trgm` extension on `auctions(title)`, breaking words into 3-character trigrams for index-assisted searches.
