@@ -1,6 +1,6 @@
 # Online Auction Platform — Full Stack Development (FSD)
 
-A production-grade, highly concurrent online auction web application designed and built according to the **FSD Curriculum Guidelines** ([fsd-student-guide.pdf](fsd-student-guide.pdf)) and project specification ([SPEC.md](SPEC.md)).
+A production-grade, highly concurrent online auction web application built with Node.js, Express 5, and PostgreSQL (raw SQL with `pg.Pool`).
 
 ---
 
@@ -46,9 +46,7 @@ As detailed in the course guide, a simple CRUD application is insufficient for a
 ```
 auction-site/
 ├── .env.example               # Template environment configuration
-├── .gitignore                 # Ignores node_modules, .env, and logs
-├── SPEC.md                    # Exact system specification and API contract
-├── fsd-student-guide.pdf      # Course curriculum & grading guide
+├── .gitignore                 # Ignores node_modules, .env, and local docs
 ├── sql/
 │   ├── schema.sql             # DDL table creation, CHECK constraints & indexes
 │   └── ER_DIAGRAM.md          # Entity-Relationship diagram & cardinality docs
